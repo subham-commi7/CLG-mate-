@@ -1,0 +1,68 @@
+CLG MATE v2.4.0 — Google Drive Backup Setup (বাংলা)
+
+গুরুত্বপূর্ণ:
+- Source code-এ Google Drive integration আছে, কিন্তু এটি প্রথমবার কাজ করার আগে নিজের Google Cloud project-এ OAuth/Drive API setup করতে হবে। এটি Firebase নয় এবং google-services.json লাগে না।
+- Google Play services থাকা Android ফোন ও Internet প্রয়োজন।
+- Google Drive-এ automatic backup hidden appDataFolder-এ থাকে; Drive app-এর সাধারণ file list-এ দেখা যায় না। আলাদা encrypted file দেখতে চাইলে CLG MATE → Profile → Cloud backup & restore → Export encrypted backup file ব্যবহার করুন।
+- appDataFolder-এর backup Google Drive-এর Manage Apps থেকে app data সরালে/মুছলে মুছে যেতে পারে। তাই গুরুত্বপূর্ণ সময়ে আলাদা visible Drive folder-এ encrypted Export রাখুন।
+
+A. Google Cloud setup
+1. https://console.cloud.google.com/ খুলে একটি Project তৈরি করুন বা নিজের Project নির্বাচন করুন।
+2. APIs & Services → Library-তে গিয়ে Google Drive API Enable করুন।
+3. Google Auth Platform / OAuth consent screen setup করুন। Personal Gmail ব্যবহার করলে External audience নির্বাচন করুন। App Testing অবস্থায় থাকলে নিজের Gmail-কে Test User হিসেবে যোগ করুন।
+4. Clients → Create client → Android নির্বাচন করুন।
+5. Package name দিন: com.clgmate.app
+6. Signing SHA-1 দিন। Termux-এ debug APK build হওয়ার পরে চালান:
+
+   keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | grep -i SHA1
+
+   keytool না পাওয়া গেলে: pkg install openjdk-21
+
+7. যদি নিজের অন্য keystore দিয়ে APK sign করে থাকেন, সেই keystore-এর SHA-1 ব্যবহার করতে হবে। Installed APK যে certificate দিয়ে sign করা হয়েছে, OAuth Android client-এ সেই SHA-1-ই থাকতে হবে।
+8. OAuth configuration save করুন। CLG MATE-এর জন্য আলাদা Web client secret, Firebase project বা google-services.json প্রয়োজন নেই।
+
+B. App-এ Drive connect
+1. CLG MATE v2.4.0 install/update করুন। আগের v2.2.0 uninstall করবেন না।
+2. Profile → Cloud backup & restore খুলুন।
+3. প্রথমবার 10–128 অক্ষরের Backup Password তৈরি করুন। এটি ভুলে গেলে encrypted backup restore করা যাবে না। নিরাপদে লিখে রাখুন।
+4. Connect Drive চাপুন এবং নিজের Google Account নির্বাচন/অনুমতি দিন।
+5. একই Google account-এ আগের CLG MATE backup থাকলে “Keep this phone’s data & upload” নির্বাচন করুন—এতে guest/local phone-এর বর্তমান attendance cloud-এ যাবে এবং phone-এর database অক্ষত থাকবে। “Review cloud restore” কেবল তখনই বেছে নিন, যখন আপনি ইচ্ছাকৃতভাবে এই ফোনের current Routine/Attendance cloud copy দিয়ে replace করতে চান। Restore-এর আগে app encrypted local recovery copy বানায়; পরে Cloud Backup settings থেকে একই password দিয়ে recover করা যায়।
+6. Automatic Google Drive backup চালু রাখুন। Important change-এর পরে backup queue হবে; network না থাকলে অপেক্ষা/Retry করবে। প্রায় 24 ঘণ্টা অন্তর periodic backup-ও থাকবে।
+
+C. Backup-এ কী থাকবে
+- Routine / Classes
+- Attendance records, attendance note, holiday ও class cancellation
+- Student profile, profile photo
+- Theme, time format, attendance goal, reminders ও selected app settings
+
+যা থাকবে না:
+- Gemini API key
+- Google access/refresh token
+- Cache এবং Notes section-এর independent notes
+
+D. Manual backup / restore
+- Export encrypted backup file: Android file picker থেকে Google Drive-এর সাধারণ folder-ও বেছে নেওয়া যায়।
+- Import encrypted backup file: .clgm file বেছে Backup Password দিন। Restore-এর আগে ফাইলের format, encryption এবং database content verify হবে।
+- Restore করলে Routine, Attendance, Profile ও নির্বাচিত Settings replace হবে। Notes table অপরিবর্তিত থাকবে।
+
+E. নিরাপত্তা ও সীমাবদ্ধতা
+- Backup AES-256-GCM encryption দিয়ে সুরক্ষিত এবং password থেকে PBKDF2 key derivation হয়।
+- Auto backup-এর জন্য password এই ফোনের Android Keystore দিয়ে encrypted অবস্থায় device-only noBackupFilesDir-এ থাকে; অন্য ফোনে স্বয়ংক্রিয়ভাবে copy হয় না। নতুন ফোনে cloud/manual backup restore করার সময় একই Backup Password লিখতে হবে।
+- OAuth access token স্থায়ীভাবে app database/preferences-এ রাখা হয় না; Google Play services authorization result থেকে অল্প সময়ের জন্য নেওয়া হয়।
+- Automatic cloud backup-এর জন্য network ও background work execution প্রয়োজন; Android battery/network policy অনুযায়ী কাজ দেরি হতে পারে। এটি real-time sync নয়।
+- Android Auto Backup system snapshot আলাদা করে Routine, Attendance, Profile ও selected Settings রাখে; Notes ও secret credentials include করা হয় না। ফোনের Settings-এ Google/Device Backup চালু থাকতে হবে। Android-এর system backup কখন চলবে তা Android/Google নিয়ন্ত্রণ করে; সাধারণত অন্তত ২৪ ঘণ্টা, device idle এবং network শর্ত পূরণ হলে চলে, তাই এটিকে instant backup ভাববেন না।
+- Current implementation-এর encrypted archive limit 4 MB। বড় media/files রাখা হয় না।
+- Backup Password পরিবর্তন করলে পরবর্তী সফল upload নতুন password-এ হবে। নতুন upload সফল হওয়া পর্যন্ত cloud-এর পুরোনো version আগের password-এই encrypted থাকবে।
+- Drive disconnect করলে automatic upload বন্ধ হবে; বিদ্যমান cloud files মুছবে না।
+
+Official Google documentation:
+- Drive appDataFolder: https://developers.google.com/workspace/drive/api/guides/appdata
+- Drive upload: https://developers.google.com/workspace/drive/api/guides/manage-uploads
+- Android Auto Backup: https://developer.android.com/identity/data/autobackup
+- WorkManager: https://developer.android.com/jetpack/androidx/releases/work
+
+F. Guest/local data থেকে Drive-এ নিরাপদে যাওয়া
+- CLG MATE-এর local SQLite database-ই source of truth; Drive connect করা login migration নয় এবং এটি database reset করে না।
+- আগে থেকেই app ব্যবহার করে attendance mark করে থাকলে connect prompt-এ “Keep this phone’s data & upload” বেছে নিন।
+- যদি ভুল করে cloud restore নির্বাচন করেন, restore-এর ঠিক আগের local data encrypted recovery copy-তে রাখা হয়। Profile → Cloud backup & restore → “Recover data saved before the last restore” দিয়ে আগের local Attendance/Routine ফেরানো যায়; restore password লাগবে।
+- পুরোনো app uninstall করবেন না। Update install করুন; uninstall করলে local database মুছে যেতে পারে।

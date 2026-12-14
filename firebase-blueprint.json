@@ -1,0 +1,631 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Root ownership document for a CLG MATE user account. Serves as the Master Gate parent for all per-user subcollections.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "schemaVersion": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student profile information synchronized across devices (excludes secrets and notes).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "studentGroup": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"]
+        },
+        "attendanceGoal": {
+          "type": "integer"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "studentName", "studentGroup", "attendanceGoal", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Non-sensitive CLG MATE application preferences (theme, time format, reminder defaults). Never stores API keys or tokens.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appearanceTheme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "timeFormat24": {
+          "type": "boolean"
+        },
+        "defaultReminderMinutes": {
+          "type": "integer"
+        },
+        "remindersEnabled": {
+          "type": "boolean"
+        },
+        "attendancePromptEnabled": {
+          "type": "boolean"
+        },
+        "reminderVibration": {
+          "type": "boolean"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "appearanceTheme",
+        "timeFormat24",
+        "defaultReminderMinutes",
+        "remindersEnabled",
+        "attendancePromptEnabled",
+        "reminderVibration",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoutineClass": {
+      "title": "RoutineClass",
+      "description": "Weekly or date-specific class entry synced from SQLite classes table using a stable idempotent syncId.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "localId": {
+          "type": "integer"
+        },
+        "dayOfWeek": {
+          "type": "integer"
+        },
+        "specificDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "teacher": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "room": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "reminderMinutes": {
+          "type": "integer"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "syncId",
+        "dayOfWeek",
+        "specificDate",
+        "subject",
+        "teacher",
+        "room",
+        "startTime",
+        "endTime",
+        "reminderMinutes",
+        "deleted",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Idempotent attendance mark keyed by date and routineSyncId (status 0=unmarked, 1=attended, 2=missed, 3=officially off).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "routineSyncId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "localClassId": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "classNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "syncId",
+        "date",
+        "routineSyncId",
+        "status",
+        "classNote",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HolidayRecord": {
+      "title": "HolidayRecord",
+      "description": "College holiday or closed-day record keyed by ISO date.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["OFFICIAL", "CLOSED"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "date", "kind", "note", "deleted", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CancelledClassRecord": {
+      "title": "CancelledClassRecord",
+      "description": "Single-date class cancellation override keyed by date and routineSyncId.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "routineSyncId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cancelled": {
+          "type": "boolean"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "syncId", "date", "routineSyncId", "cancelled", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "SubjectSummary": {
+      "title": "SubjectSummary",
+      "description": "Subject catalog entry derived from routines for quick subject metadata sync.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "teacher": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "room": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "subjectId", "name", "teacher", "room", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ReminderSetting": {
+      "title": "ReminderSetting",
+      "description": "Per-class reminder configuration synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "routineSyncId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "minutesBefore": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "routineSyncId", "minutesBefore", "enabled", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "MigrationState": {
+      "title": "MigrationState",
+      "description": "Resumable Guest-to-Google migration verification checkpoint stored per user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["IN_PROGRESS", "VERIFYING", "VERIFIED_COMPLETE", "CONFLICT_REVIEW"]
+        },
+        "sourceDeviceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "expectedRoutines": {
+          "type": "integer"
+        },
+        "expectedAttendance": {
+          "type": "integer"
+        },
+        "expectedHolidays": {
+          "type": "integer"
+        },
+        "expectedCancelled": {
+          "type": "integer"
+        },
+        "verifiedRoutines": {
+          "type": "integer"
+        },
+        "verifiedAttendance": {
+          "type": "integer"
+        },
+        "verifiedHolidays": {
+          "type": "integer"
+        },
+        "verifiedCancelled": {
+          "type": "integer"
+        },
+        "conflictCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "status",
+        "sourceDeviceId",
+        "expectedRoutines",
+        "expectedAttendance",
+        "expectedHolidays",
+        "expectedCancelled",
+        "verifiedRoutines",
+        "verifiedAttendance",
+        "verifiedHolidays",
+        "verifiedCancelled",
+        "conflictCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SyncConflict": {
+      "title": "SyncConflict",
+      "description": "Preserved conflicting local vs. cloud edit record so conflicting changes are never silently deleted.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conflictId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["routine", "attendance", "holiday", "cancelled", "profile", "settings"]
+        },
+        "targetSyncId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "localSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "cloudSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "resolution": {
+          "type": "string",
+          "enum": ["PENDING", "KEEP_LOCAL", "KEEP_CLOUD"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "conflictId",
+        "entityType",
+        "targetSyncId",
+        "localSummary",
+        "cloudSummary",
+        "resolution",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Per-user root account document acting as the Master Gate parent for all CLG MATE cloud subcollections."
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Student profile document (docId = 'main')."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Non-sensitive app settings document (docId = 'main')."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/RoutineClass" },
+      "description": "Weekly and date-specific class entries keyed by stable syncId."
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Attendance records keyed by date__routineSyncId."
+    },
+    "/users/{userId}/holidays/{holidayId}": {
+      "schema": { "$ref": "#/entities/HolidayRecord" },
+      "description": "Holiday and closed-day records keyed by ISO date."
+    },
+    "/users/{userId}/cancelled/{cancelledId}": {
+      "schema": { "$ref": "#/entities/CancelledClassRecord" },
+      "description": "Single-date class cancellations keyed by date__routineSyncId."
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/SubjectSummary" },
+      "description": "Subject catalog entries derived from user routines."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderSetting" },
+      "description": "Per-class reminder schedules keyed by routineSyncId."
+    },
+    "/users/{userId}/migration/{docId}": {
+      "schema": { "$ref": "#/entities/MigrationState" },
+      "description": "Guest-to-Google migration progress and verification state."
+    },
+    "/users/{userId}/conflicts/{conflictId}": {
+      "schema": { "$ref": "#/entities/SyncConflict" },
+      "description": "Preserved merge conflicts for safe user resolution."
+    }
+  }
+}

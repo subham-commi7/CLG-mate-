@@ -1,0 +1,8 @@
+{
+  "name": "CLG MATE",
+  "description": "College routine, attendance tracker, Gemini timetable assistant, and offline-first Firebase cloud sync for CLG MATE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

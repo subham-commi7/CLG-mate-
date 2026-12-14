@@ -1,0 +1,30 @@
+CLG MATE v2.4.0 — Release notes
+
+১. Guest/local attendance protection
+- Local SQLite is still the main data source.
+- Google Drive connect does not reset or delete local attendance.
+- When an older cloud backup exists and this phone has data, the default action is “Keep this phone’s data & upload”.
+- If the phone is empty, the app does not upload an empty database over the existing cloud backup; it offers the existing cloud restore first.
+- Cloud restore stays an explicit separate action.
+
+২. Restore recovery
+- Before Google Drive restore or encrypted-file import replaces selected data, the app saves the current Routine, Attendance, Profile and selected Settings as an encrypted local recovery file.
+- Recovery file is kept in app-private files/recovery and can be restored from Profile → Cloud backup & restore.
+- Notes remain unchanged. The recovery file is encrypted with the password entered for that restore.
+
+৩. Build reliability
+- Android Gradle Plugin 8.10.1 is paired with pinned Gradle 8.13.
+- The Termux build script downloads Gradle 8.13 only when needed and verifies the official SHA-256 before use.
+- Termux-native AAPT2 is passed only on Termux; the hard-coded Termux AAPT2 setting was removed from shared Gradle properties.
+- Java 17+ is required; Java 21 is recommended.
+- GitHub Actions workflow is included for reproducible Android SDK 36 compilation.
+
+৪. Existing app data
+- applicationId remains com.clgmate.app; database name/schema are unchanged.
+- Do not uninstall the previous version. Install v2.4.0 as an update using the same Termux debug signing key.
+
+Verification
+- Source verifier: 119 checks (after final release checks, number may increase).
+- Shell scripts: bash -n checked.
+- Python source verifier: py_compile checked.
+- APK compilation/runtime has not been executed in this container because Android SDK/Gradle distribution are not installed here. Use the included pinned Termux builder or GitHub Actions to produce the APK.

@@ -1,0 +1,503 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net (also blocks /users/{uid}/notes and any unknown paths)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidParentAccount(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalIsoDate(val) {
+      return val is string && val.size() <= 10 && (val == '' || val.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    function isValidClockTime(val) {
+      return val is string && val.size() == 5 && val.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isValidCreateTimestamps(data) {
+      return data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidUpdateTimestamps(data) {
+      return data.createdAt == existing().createdAt &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'schemaVersion', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'email', 'displayName', 'schemaVersion', 'createdAt', 'updatedAt']) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        isValidId(data.ownerUid) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'studentName', 'studentGroup', 'attendanceGoal', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'studentName', 'studentGroup', 'attendanceGoal', 'photoUrl', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.studentName is string && data.studentName.size() <= 120 &&
+        data.studentGroup is string && data.studentGroup.size() == 1 && data.studentGroup in ['A', 'B', 'C', 'D'] &&
+        data.attendanceGoal is int && data.attendanceGoal >= 1 && data.attendanceGoal <= 100 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512)) &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'appearanceTheme', 'timeFormat24', 'defaultReminderMinutes',
+          'remindersEnabled', 'attendancePromptEnabled', 'reminderVibration',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'appearanceTheme', 'timeFormat24', 'defaultReminderMinutes',
+          'remindersEnabled', 'attendancePromptEnabled', 'reminderVibration',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.appearanceTheme is string && data.appearanceTheme.size() <= 10 && data.appearanceTheme in ['light', 'dark', 'system'] &&
+        data.timeFormat24 is bool &&
+        data.defaultReminderMinutes is int && data.defaultReminderMinutes in [0, 5, 10, 15, 20, 30, 60] &&
+        data.remindersEnabled is bool &&
+        data.attendancePromptEnabled is bool &&
+        data.reminderVibration is bool &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoutine(data, userId, routineId) {
+      return data.keys().hasAll([
+          'ownerUid', 'syncId', 'dayOfWeek', 'specificDate', 'subject', 'teacher',
+          'room', 'startTime', 'endTime', 'reminderMinutes', 'deleted',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'syncId', 'localId', 'dayOfWeek', 'specificDate', 'subject', 'teacher',
+          'room', 'startTime', 'endTime', 'reminderMinutes', 'deleted',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.syncId == routineId &&
+        isValidId(data.syncId) &&
+        (!('localId' in data) || (data.localId is int && data.localId >= 0)) &&
+        data.dayOfWeek is int && data.dayOfWeek >= 0 && data.dayOfWeek <= 7 &&
+        isValidOptionalIsoDate(data.specificDate) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160 &&
+        data.teacher is string && data.teacher.size() <= 120 &&
+        data.room is string && data.room.size() <= 80 &&
+        isValidClockTime(data.startTime) &&
+        isValidClockTime(data.endTime) &&
+        data.startTime < data.endTime &&
+        data.reminderMinutes is int && data.reminderMinutes >= 0 && data.reminderMinutes <= 180 &&
+        data.deleted is bool &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttendance(data, userId, attendanceId) {
+      return data.keys().hasAll([
+          'ownerUid', 'syncId', 'date', 'routineSyncId', 'status', 'classNote',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'syncId', 'date', 'routineSyncId', 'localClassId', 'status', 'classNote',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.syncId == attendanceId &&
+        isValidId(data.syncId) &&
+        isValidIsoDate(data.date) &&
+        isValidId(data.routineSyncId) &&
+        (!('localClassId' in data) || (data.localClassId is int && data.localClassId >= 0)) &&
+        data.status is int && data.status >= 0 && data.status <= 3 &&
+        data.classNote is string && data.classNote.size() <= 500 &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHoliday(data, userId, holidayId) {
+      return data.keys().hasAll(['ownerUid', 'date', 'kind', 'note', 'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'date', 'kind', 'note', 'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        isValidIsoDate(data.date) &&
+        data.date == holidayId &&
+        data.kind is string && data.kind.size() <= 16 && data.kind in ['OFFICIAL', 'CLOSED'] &&
+        data.note is string && data.note.size() <= 300 &&
+        data.deleted is bool &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCancelled(data, userId, cancelledId) {
+      return data.keys().hasAll(['ownerUid', 'syncId', 'date', 'routineSyncId', 'cancelled', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'syncId', 'date', 'routineSyncId', 'cancelled', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.syncId == cancelledId &&
+        isValidId(data.syncId) &&
+        isValidIsoDate(data.date) &&
+        isValidId(data.routineSyncId) &&
+        data.cancelled is bool &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data, userId, subjectId) {
+      return data.keys().hasAll(['ownerUid', 'subjectId', 'name', 'teacher', 'room', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'subjectId', 'name', 'teacher', 'room', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.subjectId == subjectId &&
+        isValidId(data.subjectId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.teacher is string && data.teacher.size() <= 120 &&
+        data.room is string && data.room.size() <= 80 &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId, reminderId) {
+      return data.keys().hasAll(['ownerUid', 'routineSyncId', 'minutesBefore', 'enabled', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'routineSyncId', 'minutesBefore', 'enabled', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.routineSyncId == reminderId &&
+        isValidId(data.routineSyncId) &&
+        data.minutesBefore is int && data.minutesBefore >= 0 && data.minutesBefore <= 180 &&
+        data.enabled is bool &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMigrationState(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'status', 'sourceDeviceId', 'expectedRoutines', 'expectedAttendance',
+          'expectedHolidays', 'expectedCancelled', 'verifiedRoutines', 'verifiedAttendance',
+          'verifiedHolidays', 'verifiedCancelled', 'conflictCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'status', 'sourceDeviceId', 'expectedRoutines', 'expectedAttendance',
+          'expectedHolidays', 'expectedCancelled', 'verifiedRoutines', 'verifiedAttendance',
+          'verifiedHolidays', 'verifiedCancelled', 'conflictCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.status is string && data.status.size() <= 32 &&
+        data.status in ['IN_PROGRESS', 'VERIFYING', 'VERIFIED_COMPLETE', 'CONFLICT_REVIEW'] &&
+        data.sourceDeviceId is string && data.sourceDeviceId.size() <= 128 &&
+        data.expectedRoutines is int && data.expectedRoutines >= 0 &&
+        data.expectedAttendance is int && data.expectedAttendance >= 0 &&
+        data.expectedHolidays is int && data.expectedHolidays >= 0 &&
+        data.expectedCancelled is int && data.expectedCancelled >= 0 &&
+        data.verifiedRoutines is int && data.verifiedRoutines >= 0 &&
+        data.verifiedAttendance is int && data.verifiedAttendance >= 0 &&
+        data.verifiedHolidays is int && data.verifiedHolidays >= 0 &&
+        data.verifiedCancelled is int && data.verifiedCancelled >= 0 &&
+        data.conflictCount is int && data.conflictCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConflict(data, userId, conflictId) {
+      return data.keys().hasAll([
+          'ownerUid', 'conflictId', 'entityType', 'targetSyncId',
+          'localSummary', 'cloudSummary', 'resolution', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'conflictId', 'entityType', 'targetSyncId',
+          'localSummary', 'cloudSummary', 'resolution', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.conflictId == conflictId &&
+        isValidId(data.conflictId) &&
+        data.entityType is string && data.entityType.size() <= 24 &&
+        data.entityType in ['routine', 'attendance', 'holiday', 'cancelled', 'profile', 'settings'] &&
+        isValidId(data.targetSyncId) &&
+        data.localSummary is string && data.localSummary.size() <= 1000 &&
+        data.cloudSummary is string && data.cloudSummary.size() <= 1000 &&
+        data.resolution is string && data.resolution.size() <= 16 &&
+        data.resolution in ['PENDING', 'KEEP_LOCAL', 'KEEP_CLOUD'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId) && (resource == null || existing().ownerUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        isValidCreateTimestamps(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        isValidUpdateTimestamps(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'schemaVersion', 'updatedAt']);
+      allow delete: if false;
+
+      match /profile/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && docId == 'main' &&
+          isValidProfile(incoming(), userId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && docId == 'main' &&
+          isValidProfile(incoming(), userId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'studentGroup', 'attendanceGoal', 'photoUrl', 'clientUpdatedAt', 'updatedAt']) &&
+          hasValidParentAccount(userId);
+        allow delete: if false;
+      }
+
+      match /settings/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && docId == 'main' &&
+          isValidSettings(incoming(), userId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && docId == 'main' &&
+          isValidSettings(incoming(), userId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'appearanceTheme', 'timeFormat24', 'defaultReminderMinutes',
+            'remindersEnabled', 'attendancePromptEnabled', 'reminderVibration',
+            'clientUpdatedAt', 'updatedAt'
+          ]) &&
+          hasValidParentAccount(userId);
+        allow delete: if false;
+      }
+
+      match /routines/{routineId} {
+        allow get: if isOwner(userId) && isValidId(routineId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(routineId) &&
+          isValidRoutine(incoming(), userId, routineId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && isValidId(routineId) &&
+          isValidRoutine(incoming(), userId, routineId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().syncId == existing().syncId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'localId', 'dayOfWeek', 'specificDate', 'subject', 'teacher',
+            'room', 'startTime', 'endTime', 'reminderMinutes', 'deleted',
+            'clientUpdatedAt', 'updatedAt'
+          ]) &&
+          hasValidParentAccount(userId);
+        allow delete: if isOwner(userId) && isValidId(routineId) &&
+          existing().ownerUid == request.auth.uid &&
+          hasValidParentAccount(userId);
+      }
+
+      match /attendance/{attendanceId} {
+        allow get: if isOwner(userId) && isValidId(attendanceId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(attendanceId) &&
+          isValidAttendance(incoming(), userId, attendanceId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && isValidId(attendanceId) &&
+          isValidAttendance(incoming(), userId, attendanceId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().syncId == existing().syncId &&
+          incoming().date == existing().date &&
+          incoming().routineSyncId == existing().routineSyncId &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'localClassId', 'clientUpdatedAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'classNote', 'localClassId', 'clientUpdatedAt', 'updatedAt'])
+          ) &&
+          hasValidParentAccount(userId);
+        allow delete: if isOwner(userId) && isValidId(attendanceId) &&
+          existing().ownerUid == request.auth.uid &&
+          hasValidParentAccount(userId);
+      }
+
+      match /holidays/{holidayId} {
+        allow get: if isOwner(userId) && isValidId(holidayId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(holidayId) &&
+          isValidHoliday(incoming(), userId, holidayId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && isValidId(holidayId) &&
+          isValidHoliday(incoming(), userId, holidayId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().date == existing().date &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'note', 'deleted', 'clientUpdatedAt', 'updatedAt']) &&
+          hasValidParentAccount(userId);
+        allow delete: if isOwner(userId) && isValidId(holidayId) &&
+          existing().ownerUid == request.auth.uid &&
+          hasValidParentAccount(userId);
+      }
+
+      match /cancelled/{cancelledId} {
+        allow get: if isOwner(userId) && isValidId(cancelledId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(cancelledId) &&
+          isValidCancelled(incoming(), userId, cancelledId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && isValidId(cancelledId) &&
+          isValidCancelled(incoming(), userId, cancelledId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().syncId == existing().syncId &&
+          incoming().date == existing().date &&
+          incoming().routineSyncId == existing().routineSyncId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['cancelled', 'clientUpdatedAt', 'updatedAt']) &&
+          hasValidParentAccount(userId);
+        allow delete: if isOwner(userId) && isValidId(cancelledId) &&
+          existing().ownerUid == request.auth.uid &&
+          hasValidParentAccount(userId);
+      }
+
+      match /subjects/{subjectId} {
+        allow get: if isOwner(userId) && isValidId(subjectId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(subjectId) &&
+          isValidSubject(incoming(), userId, subjectId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && isValidId(subjectId) &&
+          isValidSubject(incoming(), userId, subjectId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().subjectId == existing().subjectId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'teacher', 'room', 'clientUpdatedAt', 'updatedAt']) &&
+          hasValidParentAccount(userId);
+        allow delete: if isOwner(userId) && isValidId(subjectId) &&
+          existing().ownerUid == request.auth.uid &&
+          hasValidParentAccount(userId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(reminderId) &&
+          isValidReminder(incoming(), userId, reminderId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && isValidId(reminderId) &&
+          isValidReminder(incoming(), userId, reminderId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().routineSyncId == existing().routineSyncId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['minutesBefore', 'enabled', 'clientUpdatedAt', 'updatedAt']) &&
+          hasValidParentAccount(userId);
+        allow delete: if isOwner(userId) && isValidId(reminderId) &&
+          existing().ownerUid == request.auth.uid &&
+          hasValidParentAccount(userId);
+      }
+
+      match /migration/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && docId == 'state' &&
+          isValidMigrationState(incoming(), userId) &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        allow update: if isOwner(userId) && docId == 'state' &&
+          isValidMigrationState(incoming(), userId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'sourceDeviceId', 'expectedRoutines', 'expectedAttendance',
+            'expectedHolidays', 'expectedCancelled', 'verifiedRoutines', 'verifiedAttendance',
+            'verifiedHolidays', 'verifiedCancelled', 'conflictCount', 'updatedAt'
+          ]) &&
+          hasValidParentAccount(userId);
+        allow delete: if false;
+      }
+
+      match /conflicts/{conflictId} {
+        allow get: if isOwner(userId) && isValidId(conflictId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(conflictId) &&
+          isValidConflict(incoming(), userId, conflictId) &&
+          incoming().resolution == 'PENDING' &&
+          isValidCreateTimestamps(incoming()) &&
+          hasValidParentAccount(userId);
+        // Terminal state locking: once resolved (not PENDING), a conflict record cannot be changed
+        allow update: if isOwner(userId) && isValidId(conflictId) &&
+          isValidConflict(incoming(), userId, conflictId) &&
+          isValidUpdateTimestamps(incoming()) &&
+          existing().resolution == 'PENDING' &&
+          incoming().resolution in ['KEEP_LOCAL', 'KEEP_CLOUD'] &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().conflictId == existing().conflictId &&
+          incoming().entityType == existing().entityType &&
+          incoming().targetSyncId == existing().targetSyncId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['resolution', 'updatedAt']) &&
+          hasValidParentAccount(userId);
+        allow delete: if false;
+      }
+    }
+  }
+}

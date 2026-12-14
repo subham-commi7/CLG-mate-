@@ -1,0 +1,7 @@
+.gradle/
+build/
+app/build/
+output/
+**/__pycache__/
+*.pyc
+.local.properties

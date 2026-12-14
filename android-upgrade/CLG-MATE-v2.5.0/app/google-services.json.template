@@ -1,0 +1,40 @@
+{
+  "_comment": "TEMPLATE ONLY — Download the official google-services.json from Firebase Console (Project boreal-antonym-5xtlg -> Project Settings -> Add Android App com.clgmate.app with your Termux debug/release keystore SHA-1) and save it as app/google-services.json before building.",
+  "project_info": {
+    "project_number": "1023028305522",
+    "project_id": "boreal-antonym-5xtlg",
+    "storage_bucket": "boreal-antonym-5xtlg.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1023028305522:android:REPLACE_AFTER_ADDING_ANDROID_APP_IN_FIREBASE_CONSOLE",
+        "android_client_info": {
+          "package_name": "com.clgmate.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1023028305522-fmbgu6ovpv71g6mosfpajtvhcnj01ce9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "REPLACE_WITH_ANDROID_API_KEY_FROM_FIREBASE_CONSOLE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1023028305522-fmbgu6ovpv71g6mosfpajtvhcnj01ce9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

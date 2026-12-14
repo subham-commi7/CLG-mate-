@@ -1,0 +1,39 @@
+CLG MATE v2.4.0 — Termux Build Guide (Android 16 / SDK 36)
+
+1) ZIP-টি ফোনের Download folder-এ রাখুন।
+2) Termux-এ চালান:
+
+termux-setup-storage
+cd ~/storage/downloads
+unzip -o CLG-MATE-v2.4.0-SOURCE.zip
+cd CLG-MATE-v2.4.0
+bash scripts/setup-termux.sh
+bash scripts/verify-source.sh
+bash scripts/build-termux.sh
+
+প্রথম build-এ script নিজে official Gradle 8.13 download করে SHA-256 যাচাই করবে। এরপর একই pinned version reuse হবে। Android Gradle Plugin 8.10.1-এর জন্য Gradle 8.11.1 বা newer 8.x দরকার; এই project Gradle 8.13 pin করেছে। System Gradle 9.x build-এ ব্যবহার করা হবে না।
+
+SDK path default: $HOME/android-sdk. অন্য path হলে আগে সেট করুন:
+export ANDROID_HOME=/your/android-sdk/path
+export ANDROID_SDK_ROOT=$ANDROID_HOME
+
+প্রয়োজনীয় SDK components: platforms;android-36 এবং build-tools;36.0.0। Termux-native aapt2 ব্যবহার করা হয়।
+
+Build সফল হলে APK দু’জায়গায় থাকবে:
+- CLG-MATE-v2.4.0/output/CLG-MATE-v2.4.0-debug.apk
+- ~/storage/downloads/CLG-MATE-v2.4.0-debug.apk
+
+Build error হলে output/build-v2.4.0.log থেকে প্রথম compiler error-সহ log পাঠান। Source verification pass হওয়া APK build pass-এর সমান নয়।
+
+Data protection:
+- আগের CLG MATE uninstall করবেন না। একই package ID ও debug signing key দিয়ে install/update করলে local SQLite attendance থাকবে।
+- Guest/local mode-ই primary data source. Google Drive connect করলে ফোনে saved Routine/Attendance থাকলে default action হলো সেগুলি encrypted backup হিসেবে upload করা; local row মুছে যায় না।
+- একই Google account-এ আগের cloud backup থাকলে এবং এই ফোনে data থাকলে “Keep this phone's data & upload” বেছে নিন। ফোনটি empty হলে app empty database upload না করে আগে existing cloud backup restore করার option দেখাবে।
+- “Review cloud restore” বেছে নিলে current data replace করার আগে app encrypted recovery copy সংরক্ষণ করবে। পরে Profile → Cloud backup & restore → “Recover data saved before the last restore” থেকে একই restore password দিয়ে recover করা যাবে।
+- Restore-এর সময় Notes table untouched থাকে। Gemini key ও OAuth token backup-এ যায় না।
+- Backup Password ভুলে গেলে encrypted backup খুলতে পারবেন না; নিরাপদে লিখে রাখুন।
+
+Google Drive OAuth setup আগের মতই প্রয়োজন। বিস্তারিত CLOUD-BACKUP-SETUP-BN.txt দেখুন।
+
+Optional cloud CI build:
+GitHub-এ source push করলে Actions → Android build workflow Gradle 8.13, Java 17, Android SDK 36 দিয়ে debug APK build করে artifact হিসেবে প্রকাশ করবে।
